@@ -102,7 +102,7 @@ const FOLDER = { wardrobe: "衣物包包", pantry: "食品日用", valuable: "�
 const CATS = ["top", "bottom", "dress", "outerwear", "shoes", "bag", "accessory"];
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
 const cfg = () => ({ repo: store.get("inv-repo") || "latsyrct/PKM", branch: store.get("inv-branch") || "main", token: store.get("inv-token") || "" });
-const S = { tab: store.get("inv-tab") || "wardrobe", items: [], q: "", cat: "", photos: {}, busy: false };
+const S = { tab: store.get("inv-tab") || "wardrobe", items: [], q: "", cat: "", manage: false, photos: {}, busy: false };
 
 function toast(m) { const t = $("toast"); t.textContent = m; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, 2800); }
 function today() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }
@@ -192,14 +192,19 @@ function render() {
     h += keep.length ? `<div class="grid">${keep.map(card).join("")}</div>` : `<p class="empty">Nothing here yet. Tap ＋ Add and take a photo.</p>`;
     if (don.length && !S.cat) h += `<h2>Donate pile</h2><div class="grid">${don.map(card).join("")}</div>`;
   } else if (S.tab === "pantry") {
-    const items = all.filter(i => i.kind === "pantry");
-    h += `</div>`; const row = (i, inBuy) => { const q = num(i.d.qty), mn = num(i.d.min), kp = num(i.d.keep), P = esc(i.path);
-      const sub = [esc(i.d.place || ""), q != null && mn != null ? `buy when below ${mn}` : "", q != null && i.d.status !== "have" ? `<span class="${i.d.status}txt">${esc(i.d.status)}</span>` : ""].filter(Boolean).join(" · ");
-      const ctl = q == null ? `<div class="seg">${["have", "low", "out"].map(s => `<button class="${s}${i.d.status === s ? " on" : ""}" data-st="${s}" data-p="${P}">${s}</button>`).join("")}</div>`
+    const items = all.filter(i => i.kind === "pantry"), active = items.filter(i => i.d.status !== "stopped"), stopped = items.filter(i => i.d.status === "stopped");
+    h += `<button class="chip${S.manage ? " on" : ""}" data-manage>${S.manage ? "Done" : "Manage"}</button></div>`;
+    const row = (i, inBuy) => { const q = num(i.d.qty), mn = num(i.d.min), kp = num(i.d.keep), P = esc(i.path), isStop = i.d.status === "stopped";
+      const sub = [esc(i.d.place || ""), !isStop && q != null && mn != null ? `buy when below ${mn}` : "", !isStop && q != null && i.d.status !== "have" ? `<span class="${i.d.status}txt">${esc(i.d.status)}</span>` : ""].filter(Boolean).join(" · ");
+      const ctl = isStop ? `<button class="refill" data-track="${P}">Track again</button>`
+        : S.manage ? `<button class="refill" style="color:var(--bad)" data-stop="${P}">Stop tracking</button>`
+        : q == null ? `<div class="seg">${["have", "low", "out"].map(s => `<button class="${s}${i.d.status === s ? " on" : ""}" data-st="${s}" data-p="${P}">${s}</button>`).join("")}</div>`
         : `${inBuy && kp != null && kp > q ? `<button class="refill" data-refill="${P}">＋${kp - q} → ${kp}</button>` : ""}<div class="seg"><button class="q" data-q="-1" data-p="${P}" aria-label="One less">−</button><span class="qn">${q}${kp != null ? `<small style="color:var(--soft);font-weight:400">/${kp}</small>` : ""}</span><button class="q" data-q="1" data-p="${P}" aria-label="One more">+</button></div>`;
       return `<div class="row"><button class="n" data-open="${P}" style="text-align:left;border:0;background:none;padding:0"><b>${esc(i.d.item)}</b><span>${sub}</span></button>${ctl}</div>`; };
-    const buy = items.filter(i => i.d.status === "low" || i.d.status === "out");
-    h += `<h2>To buy (${buy.length})</h2><div class="list">${buy.map(i => row(i, true)).join("") || `<p class="empty">Nothing low or out.</p>`}</div><h2>All staples</h2><div class="list">${items.sort((a, b) => String(a.d.item).localeCompare(b.d.item)).map(i => row(i)).join("") || `<p class="empty">No staples yet.</p>`}</div>`;
+    const buy = active.filter(i => i.d.status === "low" || i.d.status === "out");
+    if (!S.manage) h += `<h2>To buy (${buy.length})</h2><div class="list">${buy.map(i => row(i, true)).join("") || `<p class="empty">Nothing low or out.</p>`}</div>`;
+    h += `<h2>${S.manage ? `Choose staples to stop tracking (${active.length})` : `All staples (${active.length})`}</h2><div class="list">${active.sort((a, b) => String(a.d.item).localeCompare(b.d.item)).map(i => row(i)).join("") || `<p class="empty">No tracked staples.</p>`}</div>`;
+    if (stopped.length) h += `<details class="past"${S.manage ? " open" : ""}><summary>Not tracking (${stopped.length})</summary><div class="list">${stopped.sort((a, b) => String(a.d.item).localeCompare(b.d.item)).map(i => row(i)).join("")}</div></details>`;
   } else if (S.tab === "valuable") {
     h += `</div>`; const vals = all.filter(i => i.kind === "valuable"), items = vals.filter(owned).sort((a, b) => String(a.d.item).localeCompare(b.d.item)), past = vals.filter(isPast);
     const row = (i, badge = "") => { const u = used(i.d); return `<button class="row" data-open="${esc(i.path)}" style="text-align:left"><div class="n"><b>${esc(i.d.item)}</b><span>${esc([u != null && u >= 0 ? `${u} d` : "", perDay(i.d), i.d.warranty_end ? "warranty to " + i.d.warranty_end : ""].filter(Boolean).join(" · "))}</span></div>${badge}</button>`; };
@@ -241,20 +246,23 @@ const slug = s => (String(s).toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+
 function sheet(html) { $("sheetIn").innerHTML = html; $("sheet").hidden = false; fillPhotos($("sheetIn")); }
 const close = () => $("sheet").hidden = true;
 const field = (id, label, v = "", type = "text") => `<div class="f"><label for="${id}">${label}</label><input id="${id}" type="${type}" value="${esc(v)}"></div>`;
-const pick = (id, label, opts, v) => `<div class="f"><label for="${id}">${label}</label><select id="${id}">${opts.map(o => `<option${o === v ? " selected" : ""}>${o}</option>`).join("")}</select></div>`;
+const pick = (id, label, opts, v) => `<div class="f"><label for="${id}">${label}</label><select id="${id}">${opts.map(o => { const [val, txt] = Array.isArray(o) ? o : [o, o]; return `<option value="${esc(val)}"${val === v ? " selected" : ""}>${esc(txt)}</option>`; }).join("")}</select></div>`;
 function kindFields(kind, d = {}) {
   const life = `<div class="two">${pick("f_status", "Status", ["own", "wish", "sold", "given", "lost"], d.status || "own")}${field("f_replace_by", "Replace by (optional)", d.replace_by, "date")}</div>${field("f_where", "Where to buy (for wish items)", d.where)}`;
   if (kind === "wardrobe") return life + `<div class="two">${pick("f_category", "Category", CATS, d.category)}${field("f_colour", "Colour", d.colour)}</div><div class="two">${pick("f_season", "Season", ["all", "warm", "cold"], d.season || "all")}${pick("f_condition", "Condition", ["keep", "mend", "donate"], d.condition || "keep")}</div><div class="two">${field("f_brand", "Brand (optional)", d.brand)}${field("f_price", "Price SGD (optional)", d.price)}</div>${field("f_bought", "Bought (optional)", d.bought, "date")}`;
-  if (kind === "pantry") return `<div class="two">${field("f_qty", "How many now (optional)", d.qty, "number")}${field("f_min", "Replenish when below", d.min, "number")}</div>${field("f_keep", "Amount to keep (refill up to)", d.keep, "number")}${pick("f_status", "Status (set automatically when you track a number)", ["have", "low", "out"], d.status || "have")}<p class="note">Leave the numbers empty for things you don't want to count. Just tap have / low / out for those.</p>`;
+  if (kind === "pantry") return `<div class="two">${field("f_qty", "How many now (optional)", d.qty, "number")}${field("f_min", "Replenish when below", d.min, "number")}</div>${field("f_keep", "Amount to keep (refill up to)", d.keep, "number")}${pick("f_status", "Status (set automatically when you track a number)", ["have", "low", "out", ["stopped", "not tracking"]], d.status || "have")}<p class="note">Leave the numbers empty for things you don't want to count. Choose "not tracking" if you stop buying or tracking this staple.</p>`;
   return life + `<div class="two">${field("f_bought", "Bought", d.bought, "date")}${field("f_warranty_end", "Warranty ends", d.warranty_end, "date")}</div><div class="two">${field("f_price", "Price SGD", d.price)}${field("f_shop", "Shop", d.shop)}</div>${field("f_serial", "Serial (optional)", d.serial)}`;
 }
 const KEYS = { wardrobe: ["status", "replace_by", "where", "category", "colour", "season", "condition", "brand", "price", "bought"], pantry: ["status", "qty", "min", "keep"], valuable: ["status", "replace_by", "where", "bought", "warranty_end", "price", "shop", "serial"] };
 const readFields = kind => { const o = { item: $("f_item").value.trim(), place: $("f_place").value.trim(), note: $("f_note").value.trim() }; KEYS[kind].forEach(k => o[k] = $("f_" + k).value.trim());
-  if (kind === "pantry" && num(o.qty) != null) o.status = stock(num(o.qty), num(o.min)); return o; };
+  if (kind === "pantry" && o.status !== "stopped" && num(o.qty) != null) o.status = stock(num(o.qty), num(o.min)); return o; };
 function openItem(path) {
-  const it = S.items.find(i => i.path === path); if (!it) return; const d = it.d, p = linkPath(d.photo);
+  const it = S.items.find(i => i.path === path); if (!it) return; const d = it.d, p = linkPath(d.photo), isStop = d.status === "stopped";
   sheet(`${p ? `<div class="ph big" data-photo="${esc(p)}">…</div>` : ""}<h3>${esc(d.item)}</h3>${field("f_item", "Name", d.item)}${field("f_place", "Where it's kept", d.place)}${kindFields(it.kind, d)}<div class="f"><label for="f_note">Note</label><textarea id="f_note" rows="2">${esc(d.note)}</textarea></div>
-  <div class="acts"><button class="btn" data-close>Close</button><button class="btn pri" id="saveItem">Save</button></div>`);
+  <div class="acts">${it.kind === "pantry" ? `<button class="btn${isStop ? "" : " warn"}" id="toggleTrack" style="margin-right:auto">${isStop ? "Track again" : "Stop tracking"}</button>` : ""}<button class="btn" data-close>Close</button><button class="btn pri" id="saveItem">Save</button></div>`);
+  const tt = $("toggleTrack");
+  if (tt) tt.onclick = async () => { const q = num(d.qty), st = isStop ? (q != null ? stock(q, num(d.min)) : "have") : "stopped";
+    if (await save(it, { status: st }, `${isStop ? "track" : "stop tracking"} ${d.item}`)) { close(); toast(isStop ? `${d.item}: tracking again.` : `${d.item}: not tracking.`); } };
   $("saveItem").onclick = async () => { const o = readFields(it.kind); if (!o.item) return toast("Give it a name."); if (await save(it, o, `update ${o.item}`)) { close(); toast("Saved."); } };
 }
 function openAdd(kind = S.tab, preset = {}) {
@@ -291,11 +299,15 @@ function openSettings(first) {
 }
 
 // ---------- Events ----------
-document.querySelector(".tabs").onclick = e => { const b = e.target.closest("[data-tab]"); if (!b) return; S.tab = b.dataset.tab; S.cat = ""; store.set("inv-tab", S.tab); render(); };
+document.querySelector(".tabs").onclick = e => { const b = e.target.closest("[data-tab]"); if (!b) return; S.tab = b.dataset.tab; S.cat = ""; S.manage = false; store.set("inv-tab", S.tab); render(); };
 $("main").onclick = async e => {
   const b = e.target.closest("button"); if (!b) return;
   if (b.dataset.cat !== undefined) { S.cat = b.dataset.cat; render(); return; }
+  if (b.dataset.manage !== undefined) { S.manage = !S.manage; render(); return; }
   if (b.dataset.open) { openItem(b.dataset.open); return; }
+  if (b.dataset.stop) { const it = S.items.find(i => i.path === b.dataset.stop); if (it && await save(it, { status: "stopped" }, `stop tracking ${it.d.item}`)) toast(`${it.d.item}: not tracking.`); return; }
+  if (b.dataset.track) { const it = S.items.find(i => i.path === b.dataset.track); if (!it) return; const q = num(it.d.qty), st = q != null ? stock(q, num(it.d.min)) : "have";
+    if (await save(it, { status: st }, `track ${it.d.item}`)) toast(`${it.d.item}: tracking again.`); return; }
   if (b.dataset.bought) { const it = S.items.find(i => i.path === b.dataset.bought); if (it && await save(it, { status: "own", bought: today() }, `bought ${it.d.item}`)) toast(`${it.d.item}: moved to what you own.`); return; }
   if (b.dataset.q || b.dataset.refill) { const it = S.items.find(i => i.path === (b.dataset.p || b.dataset.refill)); if (!it) return;
     const q = b.dataset.refill ? num(it.d.keep) : Math.max(0, num(it.d.qty) + +b.dataset.q), patch = { qty: String(q), status: stock(q, num(it.d.min)) };
