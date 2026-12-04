@@ -76,6 +76,20 @@ details.past summary{cursor:pointer;color:var(--soft);font-size:14px;margin:18px
 .note{font-size:13px;color:var(--soft);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;line-height:1.5}
 .note code{font-size:12px}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(80px + env(safe-area-inset-bottom));background:var(--ink);color:var(--bg);padding:9px 14px;border-radius:10px;font-size:14px;z-index:30;max-width:calc(100% - 32px)}
+.swatch{width:20px;height:20px;border-radius:50%;border:1px solid var(--line);display:inline-block;flex:none;vertical-align:middle}
+.dots{display:flex;gap:5px;flex-wrap:wrap;align-items:center}
+.cbox{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:10px 12px;margin-bottom:12px}
+.cbox-h{display:flex;align-items:center;gap:8px;justify-content:space-between;margin-bottom:6px;font-size:13.5px;font-weight:600}
+.cbox-r{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12.5px;color:var(--soft);margin-top:5px}
+.formulas{display:grid;gap:6px;margin-bottom:14px}
+.formula{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:8px 10px;font-size:13px;line-height:1.4}
+.formula b{color:var(--ink)}
+.chdr,.crow{display:grid;grid-template-columns:84px 1fr 56px;align-items:center;gap:8px;padding:7px 6px}
+.chdr{font-size:11px;color:var(--soft);text-transform:uppercase;letter-spacing:.03em;border-bottom:1px solid var(--line)}
+.crow{width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line)}
+.crow.on{background:var(--card);border-radius:10px}
+.cname{display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:500}
+.cdet{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 10px;margin:6px 0 8px;font-size:12.5px}
 </style>
 </head>
 <body>
@@ -100,6 +114,42 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": 
 const ROOT = "03Areas/07_收纳库存", PHOTOS = "97Attachments/Inventory";
 const FOLDER = { wardrobe: "衣物包包", pantry: "食品日用", valuable: "贵重物品" };
 const CATS = ["top", "bottom", "dress", "outerwear", "shoes", "bag", "accessory"];
+const FORMULAS = [
+  ["60-30-10 Rule", "Use a dominant color for about 60% of the outfit, a secondary color for 30%, and an accent color for 10%."],
+  ["Three-Color Limit", "Cap most outfits at three colors—including shoes and accessories—so the look stays cohesive."],
+  ["Monochromatic", "Wear different shades, tints, or textures of the same color family for a streamlined look."],
+  ["Analogous", "Pair colors next to each other on the color wheel (such as blue and green, or yellow and orange) for an easy, harmonious match."],
+  ["Complementary", "Combine opposite colors on the color wheel (such as blue and orange) for high contrast, ideally softening one shade so they don't fight for attention."]
+];
+const CMAP = [
+  { id: "black", name: "Black", hex: "#141414", kw: ["black", "黑"], comp: ["burgundy", "navy", "grey", "white", "lightblue"], tonal: ["#6e6e6e", "#cccccc"], tmatch: ["grey"] },
+  { id: "navy", name: "Navy", hex: "#0b1460", kw: ["navy", "dark blue", "藏蓝", "深蓝"], comp: ["black", "beige", "grey", "white"], tonal: ["#1064c9", "#9ecbff"], tmatch: ["blue", "lightblue"] },
+  { id: "grey", name: "Grey", hex: "#6e6e6e", kw: ["grey", "gray", "charcoal", "silver", "灰", "银"], comp: ["black", "navy", "pink", "white", "burgundy"], tonal: ["#cccccc", "#555555"], tmatch: ["grey", "white"] },
+  { id: "beige", name: "Beige", hex: "#dfd0c0", kw: ["beige", "cream", "sand", "khaki", "oat", "ecru", "apricot", "米", "卡其", "杏", "燕麦"], comp: ["black", "navy", "green", "brown", "burgundy"], tonal: ["#c8a78a", "#b88860"], tmatch: ["beige", "brown"] },
+  { id: "white", name: "White", hex: "#ffffff", kw: ["white", "ivory", "off-white", "白"], comp: ["black", "navy", "grey", "white", "green"], tonal: ["#cccccc", "#999999"], tmatch: ["white", "grey"] },
+  { id: "green", name: "Green", hex: "#0b6b3a", kw: ["green", "olive", "sage", "mint", "forest", "emerald", "绿", "军绿"], comp: ["black", "lightblue", "grey", "yellow", "white"], tonal: ["#0a3d14", "#1b8a4b"], tmatch: ["green"] },
+  { id: "blue", name: "Blue", hex: "#1064c9", kw: ["blue", "royal", "cobalt", "denim", "蓝", "牛仔"], comp: ["black", "beige", "yellow", "white", "lightblue"], tonal: ["#9ecbff", "#0b1460"], tmatch: ["lightblue", "navy"] },
+  { id: "lightblue", name: "Light Blue", hex: "#9ecbff", kw: ["light blue", "sky", "baby blue", "ice blue", "浅蓝", "天蓝", "雾霾蓝"], comp: ["black", "navy", "grey", "yellow", "beige"], tonal: ["#1064c9", "#0b1460"], tmatch: ["blue", "navy"] },
+  { id: "purple", name: "Purple", hex: "#8b0066", kw: ["purple", "plum", "lilac", "lavender", "violet", "mauve", "紫"], comp: ["black", "beige", "grey", "white", "lightblue"], tonal: ["#946b99", "#9999ff"], tmatch: ["purple"] },
+  { id: "burgundy", name: "Burgundy", hex: "#990000", kw: ["burgundy", "maroon", "wine", "red", "crimson", "scarlet", "红", "酒红"], comp: ["black", "navy", "grey", "white", "beige"], tonal: ["#e51c3d", "#e8451c"], tmatch: ["burgundy"] },
+  { id: "orange", name: "Orange", hex: "#f46d30", kw: ["orange", "rust", "terracotta", "peach", "coral", "橙", "橘", "焦糖"], comp: ["black", "yellow", "grey", "white", "beige"], tonal: ["#ff8a5b", "#ff9e40"], tmatch: ["orange", "beige"] },
+  { id: "yellow", name: "Yellow", hex: "#f6c636", kw: ["yellow", "mustard", "gold", "lemon", "butter", "黄", "姜黄"], comp: ["black", "green", "grey", "white", "pink"], tonal: ["#ffd000", "#ffa033"], tmatch: ["yellow", "orange"] },
+  { id: "brown", name: "Brown", hex: "#946334", kw: ["brown", "tan", "camel", "coffee", "chocolate", "mocha", "棕", "咖", "驼"], comp: ["black", "navy", "grey", "white", "lightblue"], tonal: ["#c59b6d", "#dec7ac"], tmatch: ["brown", "beige"] },
+  { id: "pink", name: "Pink", hex: "#f99bc5", kw: ["pink", "rose", "blush", "magenta", "fuchsia", "粉", "玫红"], comp: ["black", "navy", "grey", "white", "lightblue"], tonal: ["#ff2e63", "#ff7369"], tmatch: ["pink"] }
+];
+const CMAP_BY_ID = Object.fromEntries(CMAP.map(c => [c.id, c]));
+function findColor(s) {
+  const t = String(s || "").toLowerCase(); if (!t) return null;
+  let best = null, len = 0;
+  for (const c of CMAP) for (const k of c.kw) if (t.includes(k) && k.length > len) { best = c; len = k.length; }
+  return best;
+}
+function colorMatches(c, exclude) {
+  const want = new Set([...c.comp, ...c.tmatch]);
+  return S.items.filter(i => i.kind === "wardrobe" && owned(i) && i.d.condition !== "donate" && i !== exclude && want.has(findColor(i.d.colour)?.id))
+    .sort((a, b) => (exclude ? (a.d.category === exclude.d.category) - (b.d.category === exclude.d.category) : 0));
+}
+const sw = (hex, title = "") => `<span class="swatch" style="background:${hex}"${title ? ` title="${esc(title)}"` : ""}></span>`;
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
 const cfg = () => ({ repo: store.get("inv-repo") || "latsyrct/PKM", branch: store.get("inv-branch") || "main", token: store.get("inv-token") || "" });
 const S = { tab: store.get("inv-tab") || "wardrobe", items: [], q: "", cat: "", manage: false, photos: {}, busy: false };
@@ -186,7 +236,7 @@ function render() {
   const all = S.items.filter(match); let h = `<div class="bar"><input class="search" id="q" placeholder="Search" value="${esc(S.q)}" aria-label="Search">`;
   if (S.tab === "wardrobe") {
     const items = all.filter(i => i.kind === "wardrobe" && owned(i));
-    h += `</div><div class="bar">${["", ...CATS].map(c => `<button class="chip${S.cat === c ? " on" : ""}" data-cat="${c}">${c || "all"}</button>`).join("")}</div>`;
+    h += `<button class="chip" data-cguide>🎨 Color guide</button></div><div class="bar">${["", ...CATS].map(c => `<button class="chip${S.cat === c ? " on" : ""}" data-cat="${c}">${c || "all"}</button>`).join("")}</div>`;
     const keep = items.filter(i => i.d.condition !== "donate" && (!S.cat || i.d.category === S.cat)), don = items.filter(i => i.d.condition === "donate");
     const card = i => `<button class="card" data-open="${esc(i.path)}">${thumb(i)}<div class="t"><b>${esc(i.d.item)}</b><span>${esc([i.d.colour, i.d.category].filter(Boolean).join(" · "))}</span></div></button>`;
     h += keep.length ? `<div class="grid">${keep.map(card).join("")}</div>` : `<p class="empty">Nothing here yet. Tap ＋ Add and take a photo.</p>`;
@@ -258,12 +308,34 @@ const readFields = kind => { const o = { item: $("f_item").value.trim(), place: 
   if (kind === "pantry" && o.status !== "stopped" && num(o.qty) != null) o.status = stock(num(o.qty), num(o.min)); return o; };
 function openItem(path) {
   const it = S.items.find(i => i.path === path); if (!it) return; const d = it.d, p = linkPath(d.photo), isStop = d.status === "stopped";
-  sheet(`${p ? `<div class="ph big" data-photo="${esc(p)}">…</div>` : ""}<h3>${esc(d.item)}</h3>${field("f_item", "Name", d.item)}${field("f_place", "Where it's kept", d.place)}${kindFields(it.kind, d)}<div class="f"><label for="f_note">Note</label><textarea id="f_note" rows="2">${esc(d.note)}</textarea></div>
+  const col = it.kind === "wardrobe" ? findColor(d.colour) : null, pairs = col ? colorMatches(col, it) : [];
+  const cbox = col ? `<div class="cbox"><div class="cbox-h"><span>${sw(col.hex, col.name)} Color match · ${esc(col.name)}</span><button class="chip" data-cguide="${col.id}">Full guide</button></div>
+    <div class="cbox-r"><span>Complementary:</span><span class="dots">${col.comp.map(id => sw(CMAP_BY_ID[id].hex, CMAP_BY_ID[id].name)).join("")}</span></div>
+    <div class="cbox-r"><span>Muted / tonal:</span><span class="dots">${col.tonal.map(x => sw(x)).join("")}</span></div>
+    ${pairs.length ? `<div class="cbox-r" style="margin-top:8px">Matches in your wardrobe (${pairs.length}):</div><div class="sim">${pairs.slice(0, 6).map(i => `<button class="s" data-open="${esc(i.path)}">${thumb(i)}<span>${esc(i.d.item)}</span></button>`).join("")}</div>` : ""}</div>` : "";
+  sheet(`${p ? `<div class="ph big" data-photo="${esc(p)}">…</div>` : ""}<h3>${esc(d.item)}</h3>${cbox}${field("f_item", "Name", d.item)}${field("f_place", "Where it's kept", d.place)}${kindFields(it.kind, d)}<div class="f"><label for="f_note">Note</label><textarea id="f_note" rows="2">${esc(d.note)}</textarea></div>
   <div class="acts">${it.kind === "pantry" ? `<button class="btn${isStop ? "" : " warn"}" id="toggleTrack" style="margin-right:auto">${isStop ? "Track again" : "Stop tracking"}</button>` : ""}<button class="btn" data-close>Close</button><button class="btn pri" id="saveItem">Save</button></div>`);
   const tt = $("toggleTrack");
   if (tt) tt.onclick = async () => { const q = num(d.qty), st = isStop ? (q != null ? stock(q, num(d.min)) : "have") : "stopped";
     if (await save(it, { status: st }, `${isStop ? "track" : "stop tracking"} ${d.item}`)) { close(); toast(isStop ? `${d.item}: tracking again.` : `${d.item}: not tracking.`); } };
   $("saveItem").onclick = async () => { const o = readFields(it.kind); if (!o.item) return toast("Give it a name."); if (await save(it, o, `update ${o.item}`)) { close(); toast("Saved."); } };
+}
+function openColorGuide(sel = "") {
+  const row = c => {
+    const on = sel === c.id, pairs = on ? colorMatches(c) : [];
+    return `<button class="crow${on ? " on" : ""}" data-crow="${c.id}"><span class="cname">${sw(c.hex, c.name)}<span>${c.name}</span></span>
+      <span class="dots">${c.comp.map(id => sw(CMAP_BY_ID[id].hex, CMAP_BY_ID[id].name)).join("")}</span>
+      <span class="dots">${c.tonal.map(x => sw(x)).join("")}</span></button>`
+      + (on ? `<div class="cdet"><div><b>Pairs with:</b> ${c.comp.map(id => CMAP_BY_ID[id].name).join(", ")}</div>
+        ${pairs.length ? `<div style="color:var(--soft);margin-top:6px">In your wardrobe (${pairs.length}):</div><div class="sim">${pairs.slice(0, 8).map(i => `<button class="s" data-open="${esc(i.path)}">${thumb(i)}<span>${esc(i.d.item)}</span></button>`).join("")}</div>`
+        : `<div style="color:var(--soft);margin-top:4px">No wardrobe items in these matching colors yet.</div>`}</div>` : "");
+  };
+  sheet(`<h3>🎨 Color Matching Guide</h3>
+    <div class="formulas">${FORMULAS.map(([t, d]) => `<div class="formula"><b>${t}:</b> ${d}</div>`).join("")}</div>
+    <p class="sub" style="margin:0 0 6px">Tap any main color to see names & matching pieces from your wardrobe.</p>
+    <div class="chdr"><span>Main</span><span>Complementary</span><span>Tonal</span></div>
+    <div>${CMAP.map(row).join("")}</div>
+    <div class="acts"><button class="btn pri" data-close>Done</button></div>`);
 }
 function openAdd(kind = S.tab, preset = {}) {
   if (kind === "wish") { sheet(`<h3>Add to wish list</h3><p class="note">What kind of thing is it?</p><div class="acts" style="justify-content:flex-start"><button class="btn" data-addk="wardrobe">👜 Clothes, shoes or bag</button><button class="btn" data-addk="valuable">🔌 Gadget or valuable</button><button class="btn" data-close>Cancel</button></div>`); return; }
@@ -303,6 +375,7 @@ document.querySelector(".tabs").onclick = e => { const b = e.target.closest("[da
 $("main").onclick = async e => {
   const b = e.target.closest("button"); if (!b) return;
   if (b.dataset.cat !== undefined) { S.cat = b.dataset.cat; render(); return; }
+  if (b.dataset.cguide !== undefined) { openColorGuide(b.dataset.cguide); return; }
   if (b.dataset.manage !== undefined) { S.manage = !S.manage; render(); return; }
   if (b.dataset.open) { openItem(b.dataset.open); return; }
   if (b.dataset.stop) { const it = S.items.find(i => i.path === b.dataset.stop); if (it && await save(it, { status: "stopped" }, `stop tracking ${it.d.item}`)) toast(`${it.d.item}: not tracking.`); return; }
@@ -316,7 +389,13 @@ $("main").onclick = async e => {
   if (b.dataset.st) { const it = S.items.find(i => i.path === b.dataset.p); if (!it || it.d.status === b.dataset.st) return; const patch = { status: b.dataset.st }; if (b.dataset.st === "have") patch.last_bought = today();
     if (await save(it, patch, `${it.d.item} ${b.dataset.st}`)) toast(`${it.d.item}: ${b.dataset.st}`); }
 };
-$("sheet").onclick = e => { if (e.target.id === "sheet" || e.target.closest("[data-close]")) { close(); return; } const k = e.target.closest("[data-addk]"); if (k) openAdd(k.dataset.addk, { status: "wish" }); };
+$("sheet").onclick = e => {
+  if (e.target.id === "sheet" || e.target.closest("[data-close]")) { close(); return; }
+  const k = e.target.closest("[data-addk]"); if (k) { openAdd(k.dataset.addk, { status: "wish" }); return; }
+  const g = e.target.closest("[data-cguide]"); if (g) { openColorGuide(g.dataset.cguide); return; }
+  const r = e.target.closest("[data-crow]"); if (r) { openColorGuide(r.classList.contains("on") ? "" : r.dataset.crow); return; }
+  const o = e.target.closest("[data-open]"); if (o) openItem(o.dataset.open);
+};
 $("addBtn").onclick = () => cfg().token ? openAdd() : openSettings(true);
 $("setBtn").onclick = () => openSettings(false);
 load();
