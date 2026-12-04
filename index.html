@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Home Inventory</title>
+<style>
+/* VOICE everyday · IDEA a household ledger card box · PICTURE the wardrobe photo grid · COLOUR warm paper, ink, terracotta accent · TYPE system sans · LAYOUT tabs on top, one column of content, sheet for detail */
+:root{color-scheme:light dark;--bg:light-dark(#f6f2ea,#17150f);--card:light-dark(#fffdf8,#221f18);--ink:light-dark(#1d1a14,#efe9dd);--soft:light-dark(#6b6457,#a8a092);--line:light-dark(#e2dacb,#3a352b);--acc:light-dark(#b4532a,#e08a5f);--ok:light-dark(#2f7d4f,#6fc493);--warn:light-dark(#b07a10,#e3b34a);--bad:light-dark(#b23a3a,#ef7d7d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+[hidden]{display:none!important}
+.wrap{max-width:900px;margin:0 auto;padding:max(12px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 96px max(16px,env(safe-area-inset-left))}
+header{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+h1{font-size:26px;margin:0;letter-spacing:-.02em}
+.sub{color:var(--soft);font-size:13px}
+.icon{margin-left:auto;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:6px 10px;font-size:14px}
+.tabs{display:flex;gap:6px;margin:8px 0 14px;position:sticky;top:0;background:var(--bg);padding:6px 0;z-index:5}
+.tabs button{flex:1;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:9px 4px;font-size:14px;white-space:nowrap}
+.tabs button.on{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:600}
+.bar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.search{flex:1 1 180px;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:9px 12px;font-size:16px}
+.chip{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:5px 12px;font-size:13px}
+.chip.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.card{border:1px solid var(--line);background:var(--card);border-radius:14px;overflow:hidden;text-align:left;padding:0;display:flex;flex-direction:column}
+.ph{aspect-ratio:1;background:var(--line);display:grid;place-items:center;color:var(--soft);font-size:28px;overflow:hidden}
+.ph img{width:100%;height:100%;object-fit:cover;display:block}
+.card .t{padding:8px 10px 10px;font-size:14px}
+.card .t b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card .t span{color:var(--soft);font-size:12px}
+h2{font-size:15px;margin:18px 0 8px;color:var(--soft);font-weight:600}
+.list{display:grid;gap:8px}
+.row{display:flex;align-items:center;gap:10px;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:10px 12px}
+.row .n{flex:1}
+.row .n b{display:block;font-weight:600}
+.row .n span{color:var(--soft);font-size:12.5px}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;flex:none}
+.seg button{border:0;background:transparent;padding:7px 10px;font-size:13px}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button.on.have{background:var(--ok);color:#fff}.seg button.on.low{background:var(--warn);color:#fff}.seg button.on.out{background:var(--bad);color:#fff}
+.days{font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
+.days.soon{color:var(--bad)}
+.empty{color:var(--soft);padding:14px 4px}
+.fab{position:fixed;right:max(18px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));background:var(--acc);color:#fff;border:0;border-radius:999px;padding:13px 20px;font-weight:600;box-shadow:0 8px 20px rgba(0,0,0,.2)}
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center;z-index:20}
+.sheet .in{background:var(--bg);width:min(560px,100%);max-height:92dvh;overflow:auto;border-radius:18px 18px 0 0;padding:16px max(16px,env(safe-area-inset-left)) max(20px,env(safe-area-inset-bottom))}
+.sheet h3{margin:0 0 10px;font-size:19px}
+.big{width:100%;border-radius:12px;display:block;margin-bottom:10px;background:var(--line)}
+.f{display:grid;gap:4px;margin-bottom:10px}
+.f label{font-size:12.5px;color:var(--soft)}
+.f input,.f select,.f textarea{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:9px 10px;font-size:16px;width:100%}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.acts{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:6px}
+.btn{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:9px 14px}
+.btn.pri{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:600}
+.btn.warn{color:var(--bad)}
+.note{font-size:13px;color:var(--soft);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;line-height:1.5}
+.note code{font-size:12px}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(80px + env(safe-area-inset-bottom));background:var(--ink);color:var(--bg);padding:9px 14px;border-radius:10px;font-size:14px;z-index:30;max-width:calc(100% - 32px)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><h1>Home Inventory</h1><span class="sub" id="state">Loading…</span><button class="icon" id="setBtn" aria-label="Settings">⚙︎</button></header>
+  <nav class="tabs" role="tablist">
+    <button data-tab="wardrobe" class="on">👜 Wardrobe</button>
+    <button data-tab="pantry">🥚 Staples</button>
+    <button data-tab="valuable">🔌 Valuables</button>
+  </nav>
+  <main id="main"></main>
+</div>
+<button class="fab" id="addBtn">＋ Add</button>
+<div class="sheet" id="sheet" hidden><div class="in" id="sheetIn"></div></div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const ROOT = "03Areas/07_收纳库存", PHOTOS = "97Attachments/Inventory";
+const FOLDER = { wardrobe: "衣物包包", pantry: "食品日用", valuable: "贵重物品" };
+const CATS = ["top", "bottom", "dress", "outerwear", "shoes", "bag", "accessory"];
+const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
+const cfg = () => ({ repo: store.get("inv-repo") || "latsyrct/PKM", branch: store.get("inv-branch") || "main", token: store.get("inv-token") || "" });
+const S = { tab: store.get("inv-tab") || "wardrobe", items: [], q: "", cat: "", photos: {}, busy: false };
+
+function toast(m) { const t = $("toast"); t.textContent = m; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, 2800); }
+function today() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }
+const enc = p => p.split("/").map(encodeURIComponent).join("/");
+const b64 = str => { const bytes = new TextEncoder().encode(str); let s = ""; bytes.forEach(b => s += String.fromCharCode(b)); return btoa(s); };
+
+// ---------- GitHub API ----------
+async function gh(path, opts = {}) {
+  const c = cfg();
+  const r = await fetch(`https://api.github.com/repos/${c.repo}/${path}`, Object.assign({}, opts, { headers: Object.assign({ Authorization: `Bearer ${c.token}`, Accept: "application/vnd.github+json" }, opts.headers || {}) }));
+  if (!r.ok) { const e = new Error(r.status === 401 ? "Your GitHub key was refused. Check it in ⚙︎." : r.status === 404 ? "Not found (check the repo and key access)." : `GitHub error ${r.status}`); e.status = r.status; throw e; }
+  return r;
+}
+const list = async dir => { try { return await (await gh(`contents/${enc(dir)}?ref=${cfg().branch}`)).json(); } catch (e) { if (e.status === 404) return []; throw e; } };
+const raw = async (path, as = "text") => (await gh(`contents/${enc(path)}?ref=${cfg().branch}`, { headers: { Accept: "application/vnd.github.raw" } }))[as]();
+async function put(path, contentB64, message, sha) {
+  const body = { message, content: contentB64, branch: cfg().branch }; if (sha) body.sha = sha;
+  return (await gh(`contents/${enc(path)}`, { method: "PUT", body: JSON.stringify(body) })).json();
+}
+
+// ---------- Frontmatter ----------
+function parseFM(text) {
+  const m = text.match(/^---\r?\n([\s\S]*?)\r?\n---/); const d = {};
+  if (!m) return d;
+  for (const line of m[1].split(/\r?\n/)) { const k = line.match(/^([A-Za-z_]+):\s*(.*)$/); if (!k) continue;
+    let v = k[2].trim(); if (/^".*"$/.test(v)) { try { v = JSON.parse(v); } catch { v = v.slice(1, -1); } } else if (/^'.*'$/.test(v)) v = v.slice(1, -1).replace(/''/g, "'");
+    d[k[1]] = v; }
+  return d;
+}
+const yv = v => v === "" || v == null ? '""' : /^\d{4}-\d{2}-\d{2}$/.test(v) || /^\d+(\.\d+)?$/.test(v) || /^[a-z]+$/.test(v) ? String(v) : JSON.stringify(String(v));
+function setFM(text, patch) {
+  const m = text.match(/^---\r?\n([\s\S]*?)\r?\n---/); let lines = m ? m[1].split(/\r?\n/) : [];
+  for (const [k, v] of Object.entries(patch)) { const i = lines.findIndex(l => l.startsWith(k + ":")); const line = `${k}: ${yv(v)}`; if (i >= 0) lines[i] = line; else lines.push(line); }
+  const fm = "---\n" + lines.join("\n") + "\n---"; return m ? text.replace(m[0], fm) : fm + "\n" + text;
+}
+const linkPath = v => (String(v || "").match(/\[\[([^\]|]+)/) || [])[1] || "";
+
+// ---------- Load ----------
+async function load() {
+  if (!cfg().token) { render(); openSettings(true); return; }
+  $("state").textContent = "Loading…";
+  try {
+    const cache = JSON.parse(store.get("inv-cache") || "{}"), next = {}, items = [];
+    for (const kind of Object.keys(FOLDER)) {
+      for (const f of await list(`${ROOT}/${FOLDER[kind]}`)) {
+        if (f.type !== "file" || !f.name.endsWith(".md")) continue;
+        const text = cache[f.sha] ?? await raw(f.path); next[f.sha] = text;
+        const d = parseFM(text); if (d.type !== "inventory") continue;
+        items.push({ path: f.path, sha: f.sha, text, d, kind: d.kind || kind });
+      }
+    }
+    store.set("inv-cache", JSON.stringify(next)); S.items = items;
+    $("state").textContent = `${items.length} items`;
+  } catch (e) { $("state").textContent = ""; toast(e.message); }
+  render();
+}
+async function photoURL(path) {
+  if (!path) return ""; if (S.photos[path]) return S.photos[path];
+  const p = raw(path, "blob").then(b => URL.createObjectURL(b)).catch(() => ""); S.photos[path] = p; return p;
+}
+function fillPhotos(root) { root.querySelectorAll("[data-photo]").forEach(async el => { const u = await photoURL(el.dataset.photo); if (u) el.innerHTML = `<img src="${u}" alt="">`; }); }
+
+// ---------- Render ----------
+const daysTo = d => d ? Math.round((new Date(d + "T00:00:00") - new Date(today() + "T00:00:00")) / 864e5) : null;
+const match = it => !S.q || Object.values(it.d).join(" ").toLowerCase().includes(S.q.toLowerCase());
+function render() {
+  document.querySelectorAll(".tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === S.tab));
+  const items = S.items.filter(i => i.kind === S.tab && match(i)); let h = `<div class="bar"><input class="search" id="q" placeholder="Search" value="${esc(S.q)}" aria-label="Search">`;
+  if (S.tab === "wardrobe") {
+    h += `</div><div class="bar">${["", ...CATS].map(c => `<button class="chip${S.cat === c ? " on" : ""}" data-cat="${c}">${c || "all"}</button>`).join("")}</div>`;
+    const keep = items.filter(i => i.d.condition !== "donate" && (!S.cat || i.d.category === S.cat)), don = items.filter(i => i.d.condition === "donate");
+    const card = i => `<button class="card" data-open="${esc(i.path)}"><div class="ph" ${linkPath(i.d.photo) ? `data-photo="${esc(linkPath(i.d.photo))}"` : ""}>👚</div><div class="t"><b>${esc(i.d.item)}</b><span>${esc([i.d.colour, i.d.category].filter(Boolean).join(" · "))}</span></div></button>`;
+    h += keep.length ? `<div class="grid">${keep.map(card).join("")}</div>` : `<p class="empty">Nothing here yet. Tap ＋ Add and take a photo.</p>`;
+    if (don.length && !S.cat) h += `<h2>Donate pile</h2><div class="grid">${don.map(card).join("")}</div>`;
+  } else if (S.tab === "pantry") {
+    h += `</div>`; const row = i => `<div class="row"><button class="n" data-open="${esc(i.path)}" style="text-align:left;border:0;background:none;padding:0"><b>${esc(i.d.item)}</b><span>${esc(i.d.place || "")}</span></button><div class="seg">${["have", "low", "out"].map(s => `<button class="${s}${i.d.status === s ? " on" : ""}" data-st="${s}" data-p="${esc(i.path)}">${s}</button>`).join("")}</div></div>`;
+    const buy = items.filter(i => i.d.status === "low" || i.d.status === "out");
+    h += `<h2>To buy (${buy.length})</h2><div class="list">${buy.map(row).join("") || `<p class="empty">Nothing low or out.</p>`}</div><h2>All staples</h2><div class="list">${items.sort((a, b) => String(a.d.item).localeCompare(b.d.item)).map(row).join("") || `<p class="empty">No staples yet.</p>`}</div>`;
+  } else {
+    h += `</div>`; const sorted = items.sort((a, b) => (daysTo(a.d.warranty_end) ?? 1e9) - (daysTo(b.d.warranty_end) ?? 1e9));
+    const row = i => { const n = daysTo(i.d.warranty_end); return `<button class="row" data-open="${esc(i.path)}" style="text-align:left"><div class="n"><b>${esc(i.d.item)}</b><span>${esc([i.d.warranty_end ? "warranty to " + i.d.warranty_end : "no warranty date", i.d.shop].filter(Boolean).join(" · "))}</span></div>${n == null ? "" : `<span class="days${n <= 60 ? " soon" : ""}">${n < 0 ? "ended" : n + " d"}</span>`}</button>`; };
+    const soon = sorted.filter(i => { const n = daysTo(i.d.warranty_end); return n != null && n >= 0 && n <= 60; });
+    h += `<h2>Expiring soon (${soon.length})</h2><div class="list">${soon.map(row).join("") || `<p class="empty">No warranty ends in the next 60 days.</p>`}</div><h2>All valuables</h2><div class="list">${sorted.map(row).join("") || `<p class="empty">No valuables yet.</p>`}</div>`;
+  }
+  $("main").innerHTML = h; fillPhotos($("main"));
+  const q = $("q"); q.oninput = () => { S.q = q.value; const pos = q.selectionStart; render(); const n = $("q"); n.focus(); n.setSelectionRange(pos, pos); };
+}
+
+// ---------- Writes ----------
+async function save(it, patch, msg) {
+  const text = setFM(it.text, Object.assign({}, patch, { updated: today() }));
+  try { const r = await put(it.path, b64(text), `Inventory: ${msg}`, it.sha); it.sha = r.content.sha; it.text = text; it.d = parseFM(text); render(); return true; }
+  catch (e) { toast(e.status === 409 || e.status === 422 ? "This item changed elsewhere. Reloaded the latest, try again." : e.message); await load(); return false; }
+}
+async function resize(file) {
+  const img = await createImageBitmap(file), k = Math.min(1, 1600 / Math.max(img.width, img.height));
+  const c = document.createElement("canvas"); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+  return c.toDataURL("image/jpeg", .82).split(",")[1];
+}
+const slug = s => (String(s).toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "item").slice(0, 40);
+
+// ---------- Sheets ----------
+function sheet(html) { $("sheetIn").innerHTML = html; $("sheet").hidden = false; fillPhotos($("sheetIn")); }
+const close = () => $("sheet").hidden = true;
+const field = (id, label, v = "", type = "text") => `<div class="f"><label for="${id}">${label}</label><input id="${id}" type="${type}" value="${esc(v)}"></div>`;
+const pick = (id, label, opts, v) => `<div class="f"><label for="${id}">${label}</label><select id="${id}">${opts.map(o => `<option${o === v ? " selected" : ""}>${o}</option>`).join("")}</select></div>`;
+function kindFields(kind, d = {}) {
+  if (kind === "wardrobe") return `<div class="two">${pick("f_category", "Category", CATS, d.category)}${field("f_colour", "Colour", d.colour)}</div><div class="two">${pick("f_season", "Season", ["all", "warm", "cold"], d.season || "all")}${pick("f_condition", "Condition", ["keep", "mend", "donate"], d.condition || "keep")}</div><div class="two">${field("f_brand", "Brand (optional)", d.brand)}${field("f_price", "Price SGD (optional)", d.price)}</div>${field("f_bought", "Bought (optional)", d.bought, "date")}`;
+  if (kind === "pantry") return pick("f_status", "Status", ["have", "low", "out"], d.status || "have");
+  return `<div class="two">${field("f_bought", "Bought", d.bought, "date")}${field("f_warranty_end", "Warranty ends", d.warranty_end, "date")}</div><div class="two">${field("f_price", "Price SGD", d.price)}${field("f_shop", "Shop", d.shop)}</div>${field("f_serial", "Serial (optional)", d.serial)}`;
+}
+const KEYS = { wardrobe: ["category", "colour", "season", "condition", "brand", "price", "bought"], pantry: ["status"], valuable: ["bought", "warranty_end", "price", "shop", "serial"] };
+const readFields = kind => { const o = { item: $("f_item").value.trim(), place: $("f_place").value.trim(), note: $("f_note").value.trim() }; KEYS[kind].forEach(k => o[k] = $("f_" + k).value.trim()); return o; };
+function openItem(path) {
+  const it = S.items.find(i => i.path === path); if (!it) return; const d = it.d, p = linkPath(d.photo);
+  sheet(`${p ? `<div class="ph big" data-photo="${esc(p)}">…</div>` : ""}<h3>${esc(d.item)}</h3>${field("f_item", "Name", d.item)}${field("f_place", "Where it's kept", d.place)}${kindFields(it.kind, d)}<div class="f"><label for="f_note">Note</label><textarea id="f_note" rows="2">${esc(d.note)}</textarea></div>
+  <div class="acts"><button class="btn" data-close>Close</button><button class="btn pri" id="saveItem">Save</button></div>`);
+  $("saveItem").onclick = async () => { const o = readFields(it.kind); if (!o.item) return toast("Give it a name."); if (await save(it, o, `update ${o.item}`)) { close(); toast("Saved."); } };
+}
+function openAdd() {
+  const kind = S.tab;
+  sheet(`<h3>Add ${kind === "wardrobe" ? "clothes or bag" : kind === "pantry" ? "a staple" : "a valuable"}</h3>
+  ${kind !== "pantry" ? `<div class="f"><label for="f_photo">Photo</label><input id="f_photo" type="file" accept="image/*"></div>` : ""}
+  ${field("f_item", "Name")}${field("f_place", "Where it's kept")}${kindFields(kind)}<div class="f"><label for="f_note">Note</label><textarea id="f_note" rows="2"></textarea></div>
+  <p class="note">Only fill in what you know. Leave a field empty if you're not sure.</p>
+  <div class="acts"><button class="btn" data-close>Cancel</button><button class="btn pri" id="addItem">Add</button></div>`);
+  $("addItem").onclick = async ev => {
+    const o = readFields(kind); if (!o.item) return toast("Give it a name."); const btn = ev.target; btn.disabled = true; btn.textContent = "Saving…";
+    try {
+      const day = today().replace(/-/g, ""), names = new Set(S.items.map(i => i.path)); let photo = "";
+      const file = $("f_photo")?.files?.[0];
+      if (file) { photo = `${PHOTOS}/${day}-${slug(o.item)}-${Math.random().toString(36).slice(2, 6)}.jpg`; await put(photo, await resize(file), `Inventory: photo for ${o.item}`); }
+      const base = o.item.replace(/[\/\\:*?"<>|#^[\]]/g, " ").trim(); let path = `${ROOT}/${FOLDER[kind]}/${base}.md`, n = 2;
+      while (names.has(path)) path = `${ROOT}/${FOLDER[kind]}/${base} ${n++}.md`;
+      const fm = Object.assign({ type: "inventory", kind, item: o.item, place: o.place, added: today(), updated: today(), photo: photo ? `[[${photo}]]` : "", note: o.note }, ...KEYS[kind].map(k => ({ [k]: o[k] })));
+      if (kind === "pantry" && o.status === "have") fm.last_bought = today();
+      const text = "---\n" + Object.entries(fm).filter(([k, v]) => v !== "" || ["type", "kind", "item"].includes(k)).map(([k, v]) => `${k}: ${yv(v)}`).join("\n") + "\n---\n" + (photo ? `![[${photo}]]\n` : "");
+      const r = await put(path, b64(text), `Inventory: add ${o.item}`);
+      S.items.push({ path, sha: r.content.sha, text, d: parseFM(text), kind }); close(); render(); toast("Added.");
+    } catch (e) { toast(e.message); btn.disabled = false; btn.textContent = "Add"; }
+  };
+}
+function openSettings(first) {
+  const c = cfg();
+  sheet(`<h3>${first ? "Connect to your vault" : "Settings"}</h3>
+  <p class="note">This page reads and saves items in your private GitHub vault. Paste a <b>fine-grained GitHub token</b> that can only reach <code>${esc(c.repo)}</code> with <b>Contents: read and write</b>. It is stored only in this browser on this phone. Revoke it on GitHub any time to cut access.</p>
+  ${field("s_token", "GitHub token", c.token, "password")}<div class="two">${field("s_repo", "Repository", c.repo)}${field("s_branch", "Branch", c.branch)}</div>
+  <div class="acts">${first ? "" : `<button class="btn warn" id="s_forget">Forget token</button><button class="btn" data-close>Close</button>`}<button class="btn pri" id="s_save">Save</button></div>`);
+  $("s_save").onclick = () => { store.set("inv-token", $("s_token").value.trim()); store.set("inv-repo", $("s_repo").value.trim() || "latsyrct/PKM"); store.set("inv-branch", $("s_branch").value.trim() || "main"); close(); load(); };
+  const f = $("s_forget"); if (f) f.onclick = () => { store.set("inv-token", ""); S.items = []; close(); render(); openSettings(true); };
+}
+
+// ---------- Events ----------
+document.querySelector(".tabs").onclick = e => { const b = e.target.closest("[data-tab]"); if (!b) return; S.tab = b.dataset.tab; S.cat = ""; store.set("inv-tab", S.tab); render(); };
+$("main").onclick = async e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.cat !== undefined) { S.cat = b.dataset.cat; render(); return; }
+  if (b.dataset.open) { openItem(b.dataset.open); return; }
+  if (b.dataset.st) { const it = S.items.find(i => i.path === b.dataset.p); if (!it || it.d.status === b.dataset.st) return; const patch = { status: b.dataset.st }; if (b.dataset.st === "have") patch.last_bought = today();
+    if (await save(it, patch, `${it.d.item} ${b.dataset.st}`)) toast(`${it.d.item}: ${b.dataset.st}`); }
+};
+$("sheet").onclick = e => { if (e.target.id === "sheet" || e.target.closest("[data-close]")) close(); };
+$("addBtn").onclick = () => cfg().token ? openAdd() : openSettings(true);
+$("setBtn").onclick = () => openSettings(false);
+load();
+}
+</script>
+</body>
+</html>
