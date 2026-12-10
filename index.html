@@ -776,6 +776,55 @@ const readFields = kind => {
 };
 
 // Read-only Detail Card (F6)
+// Documents box for a valuable (details and edit sheets). Redraws only itself, so unsaved form typing stays.
+function docsBox(it) {
+  const d = it.d, docs = allDocs(d);
+  return `<div class="docs" id="docBox"><h3>Documents${docs.length ? ` (${docs.length})` : ""}</h3>
+    ${docs.map(dp => `<div class="drow"><span>${esc(docLabel(dp, d))}</span><button type="button" class="btn" data-dopen="${esc(dp)}">Open</button><button type="button" class="btn warn" data-drm="${esc(dp)}">Remove</button></div>`).join("") || `<p class="note" style="margin:0">No invoice or warranty saved yet.</p>`}
+    <div class="dadd">${pick("f_dtype", "Type", DOCTYPES, "invoice")}<div class="f"><label for="f_doc">Photo or PDF</label><input id="f_doc" type="file" accept="image/*,application/pdf"></div></div>
+    <div class="acts" style="margin-top:8px"><button type="button" class="btn pri" id="docUp">Upload document</button></div></div>`;
+}
+const tooBig = f => f.size > 20 * 1024 * 1024 && (toast("That file is over 20 MB. Try a smaller scan or photo.", { error: true }), true);
+// Uploads one document file for an item named `name`; returns its vault path. `have` = paths already linked.
+async function uploadDoc(file, name, type, have = []) {
+  const pdf = /pdf$/i.test(file.type) || /\.pdf$/i.test(file.name), body = pdf ? await fileB64(file) : await docImageB64(file);
+  const base = `${PHOTOS}/Docs/${today().replace(/-/g, "")}-${slug(name)}-${type}`, ext = pdf ? "pdf" : "jpg";
+  for (let n = 1; ; n++) {
+    const dp = `${base}${n > 1 ? "-" + n : ""}.${ext}`; if (have.includes(dp)) continue;
+    try { await put(dp, body, `Inventory: ${type} for ${name}`); return dp; } catch (err) { if (err.status !== 422 || n >= 9) throw err; }
+  }
+}
+function wireDocs(it) {
+  const db = $("docBox"); if (!db) return;
+  const redraw = () => { const box = $("docBox"); if (box) { box.outerHTML = docsBox(it); wireDocs(it); } };
+  let armed = null;
+  db.onclick = async e => {
+    const o = e.target.closest("[data-dopen]"), rm = e.target.closest("[data-drm]"), d = it.d;
+    if (o) {
+      const w = window.open("", "_blank");   // open now, while the tap still counts, so phones don't block it
+      try { const url = URL.createObjectURL(await raw(o.dataset.dopen, "blob")); if (w) w.location.href = url; else location.href = url; }
+      catch (err) { if (w) w.close(); toast(err.message, { error: true }); }
+      return;
+    }
+    if (rm) {
+      if (armed !== rm.dataset.drm) { armed = rm.dataset.drm; rm.textContent = "Tap again"; return; }
+      const dp = rm.dataset.drm, patch = dp === linkPath(d.receipt) && !docList(d).includes(dp) ? { receipt: "" } : { docs: docList(d).filter(x => x !== dp).map(x => `[[${x}]]`) };
+      if (await save(it, patch, `remove document from ${d.item}`)) toast("Removed from this item. The file stays in your vault.");
+      redraw();
+    }
+  };
+  $("docUp").onclick = async ev => {
+    const file = $("f_doc").files?.[0]; if (!file) { toast("Choose a photo or PDF first.", { error: true }); return; }
+    if (tooBig(file)) return;
+    const btn = ev.currentTarget; btn.disabled = true; btn.textContent = "Uploading…";
+    try {
+      const dp = await uploadDoc(file, it.d.item, $("f_dtype").value, allDocs(it.d));
+      if (await save(it, { docs: [...docList(it.d), dp].map(x => `[[${x}]]`) }, `add document to ${it.d.item}`)) toast("Document saved.");
+      redraw();
+    } catch (err) { toast(err.message, { error: true }); btn.disabled = false; btn.textContent = "Upload document"; }
+  };
+}
+
 function openDetail(path) {
   const it = S.items.find(i => i.path === path); if (!it) return;
   const d = it.d, p = linkPath(d.photo), isStop = d.status === "stopped";
@@ -804,11 +853,7 @@ function openDetail(path) {
     <div class="cbox-r"><span>Muted / tonal:</span><span class="dots">${col.tonal.map(x => sw(x, "Tonal shade")).join("")}</span></div>
     ${pairs.length ? `<div class="cbox-r" style="margin-top:8px">Matches in your wardrobe (${pairs.length}):</div><div class="sim">${pairs.slice(0, 8).map(i => `<button class="s" data-open="${esc(i.path)}">${thumb(i, "ph", "wardrobe")}<span>${esc(i.d.item)}</span></button>`).join("")}</div>` : ""}</div>` : "";
   const photoBlock = it.kind !== "pantry" ? `<div class="big-wrap">${p ? `<div class="big" data-photo="${esc(p)}" data-alt="${esc(d.item)}">${ICONS[it.kind] || ICONS.wardrobe}</div>` : ""}<div style="margin-top:8px"><label class="btn" for="chgPhoto">${ICONS.camera}<span>${p ? "Change photo" : "Add photo"}</span></label><input id="chgPhoto" type="file" accept="image/*" hidden></div></div>` : "";
-  const docs = it.kind === "valuable" ? allDocs(d) : [];
-  const docBlock = it.kind === "valuable" ? `<div class="docs" id="docBox"><h3>Documents${docs.length ? ` (${docs.length})` : ""}</h3>
-    ${docs.map(dp => `<div class="drow"><span>${esc(docLabel(dp, d))}</span><button class="btn" data-dopen="${esc(dp)}">Open</button><button class="btn warn" data-drm="${esc(dp)}">Remove</button></div>`).join("") || `<p class="note" style="margin:0">No invoice or warranty saved yet.</p>`}
-    <div class="dadd">${pick("f_dtype", "Type", DOCTYPES, "invoice")}<div class="f"><label for="f_doc">Photo or PDF</label><input id="f_doc" type="file" accept="image/*,application/pdf"></div></div>
-    <div class="acts" style="margin-top:8px"><button class="btn pri" id="docUp">Upload document</button></div></div>` : "";
+  const docBlock = it.kind === "valuable" ? docsBox(it) : "";
   openSheet(d.item, `${photoBlock}${cbox}${kvRows.length ? `<dl class="kv">${kvRows.join("")}</dl>` : ""}${docBlock}
     <div class="acts">
       ${it.kind === "pantry" ? `<button class="btn${isStop ? "" : " warn"}" id="toggleTrack" style="margin-right:auto">${isStop ? "Track again" : "Stop tracking"}</button>` : ""}
@@ -826,38 +871,7 @@ function openDetail(path) {
       if (await save(it, { photo: `[[${photo}]]` }, `update photo for ${d.item}`)) { toast("Photo updated."); openDetail(path); }
     } catch (e) { toast(e.message, { error: true }); }
   };
-  const db = $("docBox");
-  if (db) {
-    let armed = null;
-    db.onclick = async e => {
-      const o = e.target.closest("[data-dopen]"), rm = e.target.closest("[data-drm]");
-      if (o) {
-        const w = window.open("", "_blank");   // open now, while the tap still counts, so phones don't block it
-        try { const url = URL.createObjectURL(await raw(o.dataset.dopen, "blob")); if (w) w.location.href = url; else location.href = url; }
-        catch (err) { if (w) w.close(); toast(err.message, { error: true }); }
-        return;
-      }
-      if (rm) {
-        if (armed !== rm.dataset.drm) { armed = rm.dataset.drm; rm.textContent = "Tap again"; return; }
-        const dp = rm.dataset.drm, patch = dp === linkPath(d.receipt) && !docList(d).includes(dp) ? { receipt: "" } : { docs: docList(d).filter(x => x !== dp).map(x => `[[${x}]]`) };
-        if (await save(it, patch, `remove document from ${d.item}`)) { toast("Removed from this item. The file stays in your vault."); openDetail(path); }
-      }
-    };
-    $("docUp").onclick = async ev => {
-      const file = $("f_doc").files?.[0]; if (!file) { toast("Choose a photo or PDF first.", { error: true }); return; }
-      if (file.size > 20 * 1024 * 1024) { toast("That file is over 20 MB. Try a smaller scan or photo.", { error: true }); return; }
-      const btn = ev.currentTarget; btn.disabled = true; btn.textContent = "Uploading…";
-      try {
-        const pdf = /pdf$/i.test(file.type) || /\.pdf$/i.test(file.name), body = pdf ? await fileB64(file) : await docImageB64(file);
-        const base = `${PHOTOS}/Docs/${today().replace(/-/g, "")}-${slug(d.item)}-${$("f_dtype").value}`, ext = pdf ? "pdf" : "jpg", have = allDocs(d);
-        let n = 1, dp;
-        for (;;) { dp = `${base}${n > 1 ? "-" + n : ""}.${ext}`; if (have.includes(dp)) { n++; continue; }
-          try { await put(dp, body, `Inventory: ${$("f_dtype").value} for ${d.item}`); break; } catch (err) { if (err.status === 422 && n < 9) { n++; continue; } throw err; } }
-        if (await save(it, { docs: [...docList(d), dp].map(x => `[[${x}]]`) }, `add document to ${d.item}`)) { toast("Document saved."); openDetail(path); }
-        else { btn.disabled = false; btn.textContent = "Upload document"; }
-      } catch (err) { toast(err.message, { error: true }); btn.disabled = false; btn.textContent = "Upload document"; }
-    };
-  }
+  if (it.kind === "valuable") wireDocs(it);
   const tt = $("toggleTrack");
   if (tt) tt.onclick = async () => {
     const prevSt = d.status || "have", q = num(d.qty), st = isStop ? (q != null ? stock(q, num(d.min)) : "have") : "stopped";
@@ -872,9 +886,11 @@ function openEdit(path) {
   const it = S.items.find(i => i.path === path); if (!it) return; const d = it.d;
   openSheet(`Edit ${d.item}`, `${field("f_item", "Name", d.item)}<div class="ferr" id="nameErr" hidden>Give this item a name.</div>
     ${field("f_place", "Where it's kept", d.place)}${kindFields(it.kind, d)}
+    ${it.kind === "valuable" ? docsBox(it) : ""}
     <div class="f"><label for="f_note">Note</label><textarea id="f_note" rows="2">${esc(d.note)}</textarea></div>
     <div class="acts"><button class="btn" id="backDet">Back</button><button class="btn pri" id="saveItem">Save</button></div>`);
   wireFormUX();
+  if (it.kind === "valuable") wireDocs(it);
   $("backDet").onclick = () => { if (!S.dirty || confirm("Discard unsaved changes?")) { S.dirty = false; openDetail(path); } };
   $("saveItem").onclick = async ev => {
     const o = readFields(it.kind);
@@ -938,6 +954,7 @@ function openAdd(kind = S.tab, preset = {}) {
     ${kind !== "pantry" ? `<div class="f"><label for="f_photo">Photo</label><div class="file-drop"><img id="f_prev" class="file-prev" alt="Selected item preview" hidden><input id="f_photo" type="file" accept="image/*"></div></div>` : ""}
     ${field("f_item", "Name")}<div class="ferr" id="nameErr" hidden>Give this item a name.</div>
     ${field("f_place", "Where it's kept")}${kindFields(kind, preset)}
+    ${kind === "valuable" ? `<div class="dadd" style="margin-bottom:14px">${pick("f_dtype", "Document type", DOCTYPES, "invoice")}<div class="f"><label for="f_doc">Invoice or warranty (optional)</label><input id="f_doc" type="file" accept="image/*,application/pdf"></div></div>` : ""}
     <div class="f"><label for="f_note">Note</label><textarea id="f_note" rows="2"></textarea></div>
     <p class="note">Only fill in what you know. Empty fields can be added later.</p>
     <div class="acts"><button class="btn" data-close>Cancel</button><button class="btn pri" id="addItem">Add item</button></div>`);
@@ -945,6 +962,7 @@ function openAdd(kind = S.tab, preset = {}) {
   $("addItem").onclick = async ev => {
     const o = readFields(kind);
     if (!o.item) { $("f_item").setAttribute("aria-invalid", "true"); $("nameErr").hidden = false; $("f_item").focus(); return; }
+    const docFile = $("f_doc")?.files?.[0]; if (docFile && tooBig(docFile)) return;
     const btn = ev.currentTarget; btn.disabled = true; btn.textContent = "Saving…";
     try {
       const day = today().replace(/-/g, ""), names = new Set(S.items.map(i => i.path)); let photo = "";
@@ -954,7 +972,8 @@ function openAdd(kind = S.tab, preset = {}) {
       while (names.has(path)) path = `${ROOT}/${FOLDER[kind]}/${base} ${n++}.md`;
       const fm = Object.assign({ type: "inventory", kind, item: o.item, place: o.place, added: today(), updated: today(), photo: photo ? `[[${photo}]]` : "", note: o.note }, ...KEYS[kind].map(k => ({ [k]: o[k] })));
       if (kind === "pantry" && o.status === "have") fm.last_bought = today();
-      const text = "---\n" + Object.entries(fm).filter(([k, v]) => v !== "" || ["type", "kind", "item"].includes(k)).map(([k, v]) => `${k}: ${yv(v)}`).join("\n") + "\n---\n" + (photo ? `![[${photo}]]\n` : "");
+      let text = "---\n" + Object.entries(fm).filter(([k, v]) => v !== "" || ["type", "kind", "item"].includes(k)).map(([k, v]) => `${k}: ${yv(v)}`).join("\n") + "\n---\n" + (photo ? `![[${photo}]]\n` : "");
+      if (docFile) text = setFM(text, { docs: [`[[${await uploadDoc(docFile, o.item, $("f_dtype").value)}]]`] });
       const r = await put(path, b64(text), `Inventory: add ${o.item}`);
       S.items.push({ path, sha: r.content.sha, text, d: parseFM(text), kind });
       S.dirty = false; closeSheet(true); renderAll(); toast("Added.");
